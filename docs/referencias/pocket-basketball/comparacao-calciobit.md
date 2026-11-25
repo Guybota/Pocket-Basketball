@@ -4,6 +4,28 @@ Comparação feita com as [28 sequências do Pocket Basketball](README.md) e as 
 
 A regra continua: copia-se a ideia (o ritmo, a ordem, a gramática da câmara), nunca o aspeto. E um golo do Calciobit não é um cesto qualquer: num jogo de basquetebol há dezenas de cestos, por isso o par de um golo é um momento raro.
 
+## Gravação de 25 de novembro de 2026 (QA, base `c5018f6`)
+
+Gravado com `npm run sequences`, agora com um percurso novo, `toques`: toques como os de um dedo (80 ms em baixo) no escritório, no mercado, na ficha, em «Contratar», no treino e no pavilhão, e o cartão do próximo jogo ao abrir a cidade, ao voltar na mesma semana e numa semana nova. O percurso também mede, no browser, a marca do toque e o ressalto do cartão. Os vídeos ficam em `dist-check/sequencias/`.
+
+**N8, N9 e N10 estão fechados:**
+- **N8:** o combo do treino ocupa o ecrã todo, das cartas à faixa com o que mudou. Não há janela vazia em nenhum frame (`menus.mp4`, 13,8–18 s).
+- **N9:** o prognóstico fica à esquerda da janela do cinco inicial, à vista por inteiro, e sai com ela na bola ao alto (`jogo.mp4`, 3–10 s).
+- **N10:** os botões redondos flutuam sobre o campo, sem a coluna opaca.
+
+**Lacunas por confirmar:**
+- **4 (resposta ao toque): feita.** Nos seis toques a marca `tap` estava no botão a meio do toque, e a 30 fps vê-se o botão a tinta num frame antes do fundido (`toques.mp4`, 1,9 s). Com o dedo, num telemóvel, continua por confirmar (U5).
+- **19 (ressalto do cartão): feita só em parte.** Numa semana nova o cartão tem a classe `bounce`, mas a animação (0,45 s) corre quase toda por baixo do fundido da cidade, e no vídeo mal se vê. Ao abrir a cidade pela primeira vez o cartão não ressalta: a classe já não está lá. Os dois casos são da UI: a cidade redesenha-se, e o ressalto tem de começar depois do fundido.
+- **7 (cartas ao lado do aviso): saiu de propósito.** O commit `d8c5269` (11 nov) tirou as cartas: «as cartas do combo eram um spoiler», e o comentário em `match-view.ts` diz o mesmo. A gravação confirma que aparece só «Crossover!». A tarefa A6 do `PLANO.md` vai contra esta decisão: o dono tem de dizer qual vale.
+
+**Defeitos antigos, ainda corrigidos:** o 4 (ao voltar da repetição, o relatório fica em 46–41 sem voltar a contar, `jogo-fim.mp4`, 58–60 s) e o 2 (o escritório chega com a cena e o painel no mesmo frame). Os balões da bancada ficam por baixo da barra do marcador (defeito 1). As tarefas A4, U1 (a parte do defeito 2) e U6 (a parte do defeito 4) do `PLANO.md` já estão feitas desde `c0b0899`.
+
+**N6:** «Crossover!» ficou cerca de 2,4 s no ecrã depois de o jogo recomeçar, contra os 5 s de antes. Fica perto do alvo da A3.
+
+**Do script, não do jogo:** a repetição já acaba sozinha e volta ao resultado. O script esperava 30 s pelo botão «Voltar» que já não estava lá; agora espera 1 s.
+
+**Continua por gravar:** um movimento especial da nossa equipa (o `pauseAt` não filtra por equipa; o crossover gravado foi do adversário), um lance livre com o jogo apertado, a quinta falta, uma derrota e um prolongamento.
+
 ## Nova gravação, 14 de novembro de 2026
 
 O jogo foi gravado outra vez com `npm run sequences`, com a placa gráfica a sério, depois de muitas mudanças: um só ecrã horizontal, a câmara mais alta, os pavilhões refeitos, as mesas por liga, o placar vivo do Municipal e os bonecos presos ao mundo. Os vídeos ficam em `dist-check/sequencias/`; as sequências de `sequencias/` continuam a ser as da gravação anterior.

@@ -151,6 +151,45 @@ try {
     await p.waitForTimeout(2500);
   });
 
+  // Toques como os de um dedo (80 ms em baixo) e o cartão do próximo jogo ao voltar à cidade, para as lacunas 4 e 19 a 30 fps.
+  // Mede também: a marca do toque tem de ficar à vista no fim do toque e sair depois de TAP_MS; o ressalto só numa semana nova.
+  await route('toques', async (p, mark) => {
+    await p.goto(`${url}?semente=10&divisao=2`);
+    await ready(p);
+    await p.waitForSelector('#arenaChip');
+    const tap = async (selector: string, label: string): Promise<void> => {
+      const box = (await p.locator(selector).first().boundingBox())!;
+      mark(label);
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await p.mouse.down();
+      await p.waitForTimeout(80);
+      const held = await p.evaluate(s => document.querySelector(s)?.classList.contains('tap') ?? 'saiu', selector);
+      await p.mouse.up();
+      console.log(`toques  ${label}: marcado no toque = ${held}`);
+      await p.waitForTimeout(1500);
+    };
+    const bounce = () => p.evaluate(() => document.querySelector('.town-match')?.classList.contains('bounce') ?? 'sem cartão');
+    console.log(`toques  ressalto ao abrir a cidade = ${await bounce()}`);
+    await p.waitForTimeout(1500);
+    await tap('#officeBtn', 'toque-escritorio');
+    await tap('[data-go="market"]', 'toque-mercado');
+    await tap('[data-market="0"]', 'toque-ficha');
+    await tap('[data-act="offer"]', 'toque-contratar');
+    await toTown(p);
+    console.log(`toques  ressalto ao voltar na mesma semana = ${await bounce()} (devia ser o da primeira vez, sem repetir)`);
+    await p.waitForTimeout(1000);
+    await tap('#trainBtn', 'toque-treino');
+    await toTown(p);
+    await p.waitForTimeout(1000);
+    await p.evaluate(n => window.__pocket.fastForward(n), 1);
+    mark('semana-nova-cartao');
+    await p.waitForTimeout(100);
+    console.log(`toques  ressalto numa semana nova = ${await bounce()}`);
+    await p.waitForTimeout(2000);
+    await tap('#arenaChip', 'toque-pavilhao');
+    await p.waitForTimeout(1500);
+  });
+
   // O jogo: do pavilhão à bola ao alto, câmara a seguir o jogo, cestos, movimentos especiais, faltas, desconto,
   // fim de período, intervalo, regresso, fim do jogo, relatório e volta à cidade.
   await route('jogo', async (p, mark) => {
@@ -219,7 +258,8 @@ try {
       mark('repeticao');
       await p.click('#replayBtn');
       await p.waitForTimeout(6000);
-      await p.click('#replayBack').catch(() => {});
+      // A repetição curta já pode ter acabado sozinha: sem o botão, não se esperam os 30 s do Playwright.
+      await p.click('#replayBack', { timeout: 1000 }).catch(() => {});
       await p.waitForTimeout(1500);
     }
     mark('relatorio-para-cidade');
