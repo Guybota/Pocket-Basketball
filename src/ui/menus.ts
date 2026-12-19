@@ -139,6 +139,7 @@ const ICON_STAR = iconFrom(['....x....', '...x#x...', '...x#x...', 'xxxx#xxxx', 
 const ICON_BOOK = iconFrom(['.xxxxxxxx', 'x#######x', 'x#######x', 'x#ooooo#x', 'x#######x', 'x#######x', 'xxxxxxxxx', 'x.......x', 'xxxxxxxxx'], '#17737a', null, 14);
 const ICON_DOOR = iconFrom(['.xxxxxx.', 'x######x', 'x######x', 'x######x', 'x####o#x', 'x######x', 'x######x', 'xxxxxxxx'], '#b8481c', null, 14);
 const OFFICE_ICONS: Record<OfficeItem, string> = { board: ICON_BOARD, trophies: ICON_TROPHY, facilities: ICON_GYM, records: ICON_STAR, history: ICON_BOOK, reset: ICON_DOOR };
+const ICON_STATS = iconFrom(['........xxx', '........x#x', '....xxx.x#x', '....x#x.x#x', '....x#x.x#x', 'xxx.x#x.x#x', 'x#x.x#x.x#x', 'x#x.x#x.x#x', 'xxxxxxxxxxx'], '#f2c230', null, 14);
 const ICON_GO = iconFrom(['..........', '.xxxxxx.xx', 'x######x#x', 'x##xx##xxx', 'x##xx##x..', 'x######x..', '.xxxxxx...'], '#ffffff', null, 14);
 
 /* ---------- Pedaços de ecrã ---------- */
@@ -579,18 +580,19 @@ function preScreen(): Rendered {
   const rival = currentRival();
   const view = host.match();
   const kind = half ? 'Intervalo' : gameKind === 'official' ? officialLabel(club) : friendlyLabel();
-  const score = half && view ? `${view.s.score[0]} - ${view.s.score[1]}` : '';
+  // Ao intervalo, o resultado fica no título, entre as duas equipas (uma faixa à parte repetia «Intervalo» e tapava-o).
+  const versus = half && view ? ` ${view.s.score[0]} - ${view.s.score[1]} ` : ' contra ';
   const bars: string[] = [
     `<button type="button" class="mbar" ${half ? 'data-act="halfSubs"' : 'data-squad="pre"'}><img alt="" src="${ICON_SQUAD}"><span>${half ? 'Trocas' : 'Plantel'}</span><small>${half ? 'Quem entra na segunda parte' : 'Titulares e banco'}</small></button>`,
     `<button type="button" class="mbar" data-go="rival"><img alt="" src="${ICON_BALL}"><span>Adversário</span><small>${focusLabel(rival)}</small></button>`,
     `<button type="button" class="mbar" data-go="tactics"><img alt="" src="${ICON_TACTICS}"><span>Táticas da equipa</span><small>Pressão, ataque, ritmo</small></button>`,
-    half ? `<button type="button" class="mbar" data-go="halfStats"><img alt="" src="${ICON_BALL}"><span>Estatísticas</span><small>Primeira parte</small></button>` : `<button type="button" class="mbar" data-go="kit"><img alt="" src="${ICON_KIT}"><span>Equipamento</span><small>${esc(activeKit(club).name)}</small></button>`,
+    half ? `<button type="button" class="mbar" data-go="halfStats"><img alt="" src="${ICON_STATS}"><span>Estatísticas</span><small>Primeira parte</small></button>` : `<button type="button" class="mbar" data-go="kit"><img alt="" src="${ICON_KIT}"><span>Equipamento</span><small>${esc(activeKit(club).name)}</small></button>`,
   ];
   // Antes do jogo, «Bola ao alto» vai para a barra de baixo: em 360×640 o menu não tem altura para cinco entradas.
   if (half) bars.push(`<button type="button" class="mbar go" id="secondHalfBtn" data-act="secondHalf"><img alt="" src="${ICON_GO}"><span>Segunda parte</span><small>A equipa volta ao campo</small></button>`);
   return {
-    top: `${fullCanvas('scene')}${half ? `<div class="banner">Intervalo · ${score}</div>` : ''}`,
-    bottom: `<div class="matchhead"><span>${kind}</span><b>${esc(club.team.short)} contra ${esc(rival.name)}</b></div>${say('assistant', ...(half && view ? assistantReport(view.s) : assistantPreGame(club, rival)))}<div class="menu">${bars.join('')}</div>${half ? '' : bar(backBtn(gameKind === 'official' ? 'town' : guestGame ? 'airport' : 'offers'), `<button type="button" class="primary" id="kickoffBtn" data-act="startMatch">Bola ao alto</button>`)}`,
+    top: fullCanvas('scene'),
+    bottom: `<div class="matchhead"><span>${kind}</span><b>${esc(club.team.short)}${versus}${esc(rival.name)}</b></div>${say('assistant', ...(half && view ? assistantReport(view.s) : assistantPreGame(club, rival)))}<div class="menu">${bars.join('')}</div>${half ? '' : bar(backBtn(gameKind === 'official' ? 'town' : guestGame ? 'airport' : 'offers'), `<button type="button" class="primary" id="kickoffBtn" data-act="startMatch">Bola ao alto</button>`)}`,
   };
 }
 
@@ -977,8 +979,8 @@ function federationScreen(): Rendered {
   let body = '';
   if (federationTab === 'table') {
     const note = !own ? emptyState('Nesta divisão não seguimos os jogos: os clubes estão por ordem de força. Toca num para ver a ficha.') : table.every(r => r.played === 0) ? emptyState('A liga ainda não começou. A tabela mexe depois da primeira jornada.') : '';
-    // As divisões são uma parte da tabela: escolhe-se aqui qual se vê, e a nossa leva um ponto dourado.
-    const divisions = `<div class="chalktabs divtabs">${DIVISIONS.map((d, n) => `<button type="button" data-fed-division="${n}" aria-pressed="${federationDivision === n}" aria-label="${d.name}${n === club.division ? ', a nossa' : ''}"><img class="emblem" alt="" style="width:14px;height:14px" src="${leagueIcon(n)}">${d.name.replace('Liga ', '')}${n === club.division ? '<i class="here"></i>' : ''}</button>`).join('')}</div>`;
+    // As divisões são uma parte da tabela: escolhe-se aqui qual se vê, e a nossa leva o emblema do clube.
+    const divisions = `<div class="chalktabs divtabs">${DIVISIONS.map((d, n) => `<button type="button" data-fed-division="${n}" aria-pressed="${federationDivision === n}" aria-label="${d.name}${n === club.division ? ', a nossa' : ''}"><img class="emblem" alt="" style="width:14px;height:14px" src="${leagueIcon(n)}">${d.name.replace('Liga ', '')}${n === club.division ? `<img class="emblem here" alt="" src="${emblemImage(club.emblem)}">` : ''}</button>`).join('')}</div>`;
     body = `${divisions}${note}${own ? '<div class="crow head"><span></span><span class="name"></span><span>V</span><span>D</span><span>+/-</span></div>' : ''}${table.map((r, i) => {
       const format = playoffFormat(club);
       const up = format ? format.places.includes(i) : i < MOVING_PLACES && club.division < DIVISIONS.length - 1;

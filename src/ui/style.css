@@ -687,6 +687,9 @@ button.quiet { align-self: center; padding: 2px 12px; background: transparent; b
 .town-match .emblem { width: 24px; height: 24px; }
 /* Um ressalto vertical em degraus, sem escala: a letra fica sempre nítida. */
 .town-match.bounce { animation: card-bounce .45s steps(1) both; }
+/* O ressalto espera que a cortina da cidade clareie (stage-in), senão perde-se debaixo dela. */
+#game.stage-in .town-match.bounce { animation-delay: .25s; }
+#game.stage-in-slow .town-match.bounce { animation-delay: .6s; }
 @keyframes card-bounce { 0% { transform: translate(-50%, -16px); opacity: 0; } 20% { transform: translate(-50%, -8px); opacity: 1; } 40% { transform: translate(-50%, 0); } 60% { transform: translate(-50%, 3px); } 80% { transform: translate(-50%, -1px); } 100% { transform: translate(-50%, 0); } }
 html.reduce-motion .town-match.bounce { animation: none; }
 
@@ -703,6 +706,8 @@ html.reduce-motion .town-match.bounce { animation: none; }
 
 /* Ao alto, a nota estica com a cidade, de margem a margem; deitado, fica no canto. */
 #game:not(.landscape) .town-note { right: 8px; max-width: none; }
+/* Num ecrã baixo (640×360), a secretária fica estreita e só com a dica, para não tapar a Torre e o Aeroporto. */
+@container (max-height: 460px) { .town-note { max-width: 205px; } .town-note .citydetail { display: none; } }
 .town-note .say { grid-template-columns: 32px 1fr; padding: 0; background: none; border: 0; }
 
 .town-note .say img { width: 32px; height: 32px; }
@@ -754,7 +759,10 @@ html.reduce-motion .town-match.bounce { animation: none; }
 .actions button.icon.back img.ink, .actions button.icon.primary img.ink { filter: invert(1); }
 .actions button.icon:disabled img { opacity: .4; }
 .actions button.icon .badge { position: absolute; right: 3px; bottom: 2px; padding: 0 3px; font: 700 11px/1.3 var(--ui); color: var(--paper); background: var(--ink); border-radius: 3px; }
-.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; animation: scroll-cue linear both; animation-timeline: scroll(self); }
+/* Enquanto há mais lista para baixo, o fundo esbate-se; no fim, ou sem nada para rolar, fica nítido. Sem animation-timeline
+ * (Firefox), a animação acaba logo e a lista fica sem o esbatido. */
+@keyframes scroll-cue { from, 95% { mask-image: linear-gradient(#000 calc(100% - 32px), transparent); } to { mask-image: none; } }
 /* No computador a barra de scroll ocupa largura: a lista guarda-lhe sempre o lugar (gutter), e o cabeçalho dos ícones guarda
    o mesmo, para as colunas ficarem alinhadas com as notas. No telemóvel a barra flutua e nenhum dos dois reserva nada. */
 :root { --scrollbar: 10px; }
@@ -956,7 +964,6 @@ details.legend > summary:not(.thead) { padding: 2px 6px; font: 400 15px/1.1 var(
 .pstat .name { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .pstat.head { margin-top: 4px; background: var(--paper-3); }
-.banner { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px 10px; white-space: nowrap; background: var(--ink); border: 2px solid var(--gold); color: var(--gold); font: 400 24px/1 var(--display); }
 
 /* Táticas e equipamento */
 .tacrow { padding: 4px 6px; background: var(--paper-2); border: 2px solid var(--ink); display: grid; gap: 3px; font: 400 15px/1 var(--small); }
@@ -1243,12 +1250,12 @@ html.reduce-motion .th-open { animation: none; }
   .th-card .grades img { width: 18px; height: 18px; }
   .th-round { width: 44px; height: 44px; }
   .th-round img { width: 22px; height: 22px; }
-  .th-tag { font-size: 11px; }
-  .th-drawer b { font-size: 10px; }
+  .th-tag { font-size: 12px; }
+  .th-drawer b { font-size: 16px; }
   .th-cards .gcard { width: 48px; }
   .trainhall .th-go { width: 46px; height: 46px; }
   .th-go img { width: 24px; height: 24px; }
-  .th-info { font-size: 11px; }
+  .th-info { font-size: 12px; }
 }
 
 /* O treino sem combo, como no Calciobit (ver trainShow em menus.ts; os tempos são TRAIN_FLIP e TRAIN_EACH): as cartas
@@ -1432,10 +1439,10 @@ html.reduce-motion #timeoutBtn[data-armed]::after { animation: none; }
 .chalk .empty-state .say { color: var(--chalk); }
 .chalk .empty-state .say b { color: var(--gold); }
 
-/* As divisões, por baixo dos separadores da tabela da federação: o emblema da liga, o nome curto e um ponto na nossa. */
+/* As divisões, por baixo dos separadores da tabela da federação: o emblema da liga, o nome curto e o emblema do clube na nossa. */
 .divtabs button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
 .divtabs img { image-rendering: pixelated; }
-.divtabs .here { width: 6px; height: 6px; background: var(--gold); border: 1px solid var(--ink); }
+.divtabs .here { width: 16px; height: 16px; margin-left: 4px; }
 
 /* O símbolo da liga ao lado do nome, no quadro da taça. */
 .league-mark { width: 16px; height: 16px; margin: 0 4px; vertical-align: -3px; image-rendering: pixelated; }
@@ -1459,6 +1466,8 @@ html.reduce-motion #timeoutBtn[data-armed]::after { animation: none; }
 #game.court-only:not(.window-open) #panel:has(.coachbar) { background: none; border-color: transparent; box-shadow: none; pointer-events: none; }
 #game.court-only:not(.window-open) #panel:has(.coachbar) > :not(.coachbar) { visibility: hidden; }
 #game.court-only #panel .coachbar { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); flex-direction: column; align-items: center; gap: 8px; padding: 0; background: none; border: 0; pointer-events: auto; }
+/* No placar do título e na foto de equipa não se joga: os botões do treinador saem, como o marcador. */
+#game.title-stage #panel .coachbar { visibility: hidden; }
 #game.court-only #panel .coachbar .icon { flex: none; width: 56px; height: 56px; min-height: 56px; border-radius: 50%; border-width: 3px; box-shadow: 2px 3px 0 var(--ink); }
 #game.court-only #panel .coachbar .icon img { width: 32px; height: 32px; }
 /* Em cima, pequenos, os que mexem no relógio e no som; em baixo, ao alcance do polegar, os do treinador. */
@@ -1501,21 +1510,22 @@ html.turned :is(#settings, #keysHelp) { width: min(340px, calc(100dvh - 32px)); 
 #panel.hub .matchhead { position: fixed; left: 80px; top: 18px; z-index: 6; gap: 12px; padding: 6px 12px; font: 400 18px/1 var(--ui); border: 2px solid var(--ink); }
 #panel.hub .say { position: fixed; left: 12px; bottom: 12px; z-index: 6; width: min(56vw, 620px); background: rgb(27 34 48 / 0.9); color: var(--paper); border: 2px solid var(--ink); border-left: 4px solid var(--gold); }
 #panel.hub .say b { color: var(--gold); }
-#panel.hub .menu { position: fixed; right: 12px; top: 12px; z-index: 6; display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-rows: auto; gap: 6px 8px; padding: 0; background: none; overflow: visible; align-content: start; }
-#panel.hub .mbar { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 84px; min-height: 0; padding: 0; background: none !important; border: 0; border-radius: 0; box-shadow: none !important; }
+#panel.hub .menu { position: fixed; right: 12px; top: 12px; z-index: 6; display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-rows: auto; gap: 10px; padding: 0; background: none; overflow: visible; align-content: start; }
+#panel.hub .mbar { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 112px; min-height: 0; padding: 0; background: none !important; border: 0; border-radius: 0; box-shadow: none !important; }
 #panel.hub .mbar img { box-sizing: content-box; width: 28px; height: 28px; padding: 12px; background: var(--paper); border: 3px solid var(--ink); border-radius: 50%; box-shadow: 2px 3px 0 var(--ink); }
 #panel.hub .mbar[aria-pressed="true"] img, #panel.hub .mbar.tap img { background: var(--gold); }
 #panel.hub .mbar.go img { background: var(--ball-fill); }
 /* O foco: o anel ouro com tinta à volta, para se ver tanto na parede clara como na madeira. */
 #panel.hub .mbar:focus-visible { outline: none; }
 #panel.hub .mbar:focus-visible img { outline: 3px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 0 7px var(--ink); }
-#panel.hub .mbar span { font: 400 15px/1 var(--ui-sm); color: var(--paper); text-align: center; text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
+#panel.hub .mbar span { font: 400 15px/1 var(--ui-sm); color: var(--paper); text-align: center; white-space: nowrap; text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
 #panel.hub .mbar small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #panel.hub .actions { position: static; padding: 0; border: 0; background: none; min-height: 0; }
 #panel.hub .actions .primary { position: fixed; right: 12px; bottom: 12px; z-index: 6; width: 260px; height: 64px; min-height: 64px; font-size: 26px; }
 @container (max-height: 460px) {
-  #panel.hub .menu { gap: 3px 6px; top: 8px; }
-  #panel.hub .mbar img { padding: 8px; }
+  #panel.hub .menu { gap: 4px 10px; top: 6px; }
+  #panel.hub .mbar { gap: 3px; }
+  #panel.hub .mbar img { padding: 7px; }
   #panel.hub .mbar span { font-size: 13px; }
   #panel.hub .actions .primary { height: 52px; min-height: 52px; width: 220px; font-size: 22px; }
 }
@@ -1528,8 +1538,6 @@ html.turned :is(#settings, #keysHelp) { width: min(340px, calc(100dvh - 32px)); 
 .shelfhit:active { transform: none; box-shadow: none; }
 /* O escolhido marca-se na própria prateleira (a luz e o traço dourado de drawShelf), não com o amarelo dos botões. */
 .shelfhit[aria-pressed="true"] { background: transparent; border-color: transparent; }
-/* Em 640×360 o escritório tem dez botões: em três colunas de quatro, para a última fila caber. */
-@container (max-height: 380px) { #panel.hub .menu { grid-template-rows: repeat(4, auto); } }
 /* Com a janela do jogo aberta, a carta encontrada passa para a esquerda, para não a tapar. */
 #game.window-open #drop { right: auto; left: 6px; }
 /* O combo do treino fica entre o voltar e a janela, como as fichas. */
