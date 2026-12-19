@@ -529,6 +529,11 @@ export class MatchView {
   private ball = { x: 14, y: 0, z: 1 };
   private ballPrevious = { x: 14, y: 0, z: 1 };
   private seenEvents = 0;
+  /** Lances livres de hoje por jogador (equipa:nome → [certos, tentados]), contados uma vez por evento desde o início do jogo. */
+  private readonly freeThrows = new Map<string, [number, number]>();
+  private freeThrowsSeen = 0;
+  /** O cesto que a última falta tornou num «2+1», para o «+2» do aro sair como «2+1». */
+  private andOneMade: MatchEvent | null = null;
   private run = { team: 0 as 0 | 1, points: 0 };
   private nextDribbleTick = 0;
   private lastHornTick = -1;
@@ -936,19 +941,24 @@ export class MatchView {
             if (body && body !== s.holder) this.view(body).override = { pose: 'shove', until: s.tick + 6 };
           }
           break;
-        case 'foul':
+        case 'foul': {
           callbacks.sound('whistle');
-          this.refereeSignal('FALTA');
+          // Cesto com falta: o «2+1» junto ao aro diz as duas coisas, por isso o árbitro não leva o «FALTA» por cima.
+          const andOne = this.andOne(this.seenEvents);
+          this.andOneMade = andOne ?? null;
+          this.refereeSignal(andOne ? null : 'FALTA');
           // Quem fez a falta protesta, e o treinador dele também.
           if (body) {
             this.view(body).override = { pose: 'handsHead', until: s.tick + 8 };
             const name = body.player.name.toUpperCase();
             const fouls = body.line.fouls;
-            this.foulMoment = { body, start: this.momentTime, label: fouls >= B.foulOutAt ? `${name} SAI: ${fouls} FALTAS` : `FALTA DE ${name} - ${fouls} ${fouls === 1 ? 'FALTA' : 'FALTAS'}` };
+            const label = fouls >= B.foulOutAt ? `${name} SAI: ${fouls} FALTAS` : andOne ? `FALTA DE ${name}` : `FALTA DE ${name} - ${fouls} ${fouls === 1 ? 'FALTA' : 'FALTAS'}`;
+            this.foulMoment = { body, start: this.momentTime, label: andOne ? `${label} · ${andOne.points}+1` : label };
           }
           this.coachUpsetUntil[e.team] = s.tick + 12;
           if (e.team === this.crowdTeam) this.crowdSay(this.crowdPick('foul'));
           break;
+        }
         case 'periodEnd':
           callbacks.sound('buzzer');
           this.refereeSignal(null);
@@ -1029,6 +1039,16 @@ export class MatchView {
   private seatOf(b: Body): Point {
     const benchers = this.s.bodies.filter(x => x.team === b.team && x.slot === -1);
     return { x: BENCH_START_X[b.team] + Math.max(0, benchers.indexOf(b)) * BENCH_SPACING, y: BENCH_Y };
+  }
+
+  /** O cesto de um cesto com falta: a falta em `foulAt` e, no mesmo passo, o cesto da outra equipa (num afundanço pode
+   * vir pelo meio o defensor a cair). */
+  private andOne(foulAt: number): MatchEvent | undefined {
+    const foul = this.s.events[foulAt]!;
+    let i = foulAt + 1;
+    while (this.s.events[i]?.type === 'knockdown') i++;
+    const next = this.s.events[i];
+    return next?.type === 'made' && next.tick === foul.tick && next.team !== foul.team ? next : undefined;
   }
 
   /** O árbitro para e levanta os braços, com o que marcou escrito por cima. */
@@ -1195,7 +1215,8 @@ export class MatchView {
   private announceMade(e: MatchEvent, body: Body | undefined): void {
     const { s, callbacks } = this;
     const hoopX = this.attackedHoop(e.team);
-    this.floaters.push({ label: `+${e.points}`, x: hoopX, y: 0, z: 3.05, born: s.tick });
+    const andOne = this.andOneMade === e;
+    this.floaters.push({ label: andOne ? `${e.points}+1` : `+${e.points}`, x: hoopX, y: 0, z: 3.05, born: s.tick });
     this.swishUntil = s.tick + SWISH_TICKS;
     this.swishHoop = hoopX;
     this.benchCheerUntil[e.team] = s.tick + 24;
@@ -1223,10 +1244,11 @@ export class MatchView {
       this.excitedUntil = s.tick + 60;
     } else if (s.period >= 4 && s.clock < 600) {
       const lead = s.score[e.team] - s.score[e.team === 0 ? 1 : 0];
-      if (lead > 0 && lead <= e.points!) callbacks.announce('Reviravolta!');
+      // Só quem estava atrás antes deste cesto; sair de um empate não é reviravolta.
+      if (lead > 0 && lead < e.points!) callbacks.announce('Reviravolta!');
     }
-    // Um momento grande é um movimento especial que dá cesto, um cesto sobre o apito, ou no fim uma reviravolta ou um triplo
-    // que empata. O cesto normal fica como está: o momento vale por ser raro.
+    // Um momento grande é um movimento especial que dá cesto, um cesto sobre o apito, ou no fim uma reviravolta, um desempate
+    // ou um triplo que empata. O cesto normal fica como está: o momento vale por ser raro.
     const late = s.period >= 4 && s.clock < 600;
     const lead = s.score[e.team] - s.score[e.team === 0 ? 1 : 0];
     const moved = this.moveTeam === e.team && s.tick - this.moveAnnouncedAt <= ANNOUNCE_TICKS * 2;
@@ -2258,10 +2280,16 @@ export class MatchView {
     // Enquanto lança, a faixa fica parada a meio do fundido de entrada; quando acaba, sai como a da falta.
     if (shooter) {
       const name = shooter.player.name;
-      const tries = s.events.filter(e => (e.type === 'freeThrowMade' || e.type === 'freeThrowMissed') && e.team === shooter.team && e.player === name);
-      const made = tries.filter(e => e.type === 'freeThrowMade').length;
+      for (; this.freeThrowsSeen < s.events.length; this.freeThrowsSeen++) {
+        const e = s.events[this.freeThrowsSeen]!;
+        if (e.type !== 'freeThrowMade' && e.type !== 'freeThrowMissed') continue;
+        const key = `${e.team}:${e.player}`;
+        const count = this.freeThrows.get(key) ?? [0, 0];
+        this.freeThrows.set(key, [count[0] + (e.type === 'freeThrowMade' ? 1 : 0), count[1] + 1]);
+      }
+      const [made, tried] = this.freeThrows.get(`${shooter.team}:${name}`) ?? [0, 0];
       this.freeThrowUntil = this.momentTime + 1.5;
-      this.foulMoment = { body: shooter, start: this.momentTime - 0.3, label: `LANCE LIVRE: ${name.toUpperCase()} - ${made}/${tries.length} HOJE` };
+      this.foulMoment = { body: shooter, start: this.momentTime - 0.3, label: `LANCE LIVRE: ${name.toUpperCase()} - ${made}/${tried} HOJE` };
     }
     // Durante o momento grande, nem o grande plano da falta: o resultado tem a cena só para ele (a faixa espera por ele).
     const fouling = this.foulMoment !== null && !this.bigScore && (this.momentTime - this.foulMoment.start < FOUL_ZOOM_SECONDS || this.momentTime < this.freeThrowUntil) && !this.holding();
@@ -2924,7 +2952,7 @@ export class MatchView {
     return [x, y - 14];
   }
 
-  /** A faixa da falta: escura e translúcida, em baixo, com o nome; entra e sai num fundido de 0,3 s. */
+  /** A faixa da falta: escura e translúcida, em baixo à esquerda, com o nome; entra e sai num fundido de 0,3 s. */
   private drawFoulStrip(): void {
     const f = this.foulMoment;
     if (!f) return;
@@ -2938,11 +2966,12 @@ export class MatchView {
       this.foulMoment = null;
       return;
     }
-    const { g, camera } = this;
+    const { g } = this;
     const fade = this.reducedMotion ? 1 : Math.min(1, t / 0.3, (FOUL_STRIP_SECONDS - t) / 0.3);
     const w = textWidth(f.label) + 24;
-    const x = (camera.width - w) >> 1;
-    const y = camera.height - 52;
+    // Encostada ao canto de baixo à esquerda: a meio, em baixo, tapava a jogada; em cima tapava o aro e o «2+1».
+    const x = 0;
+    const y = this.camera.height - 30;
     g.save();
     g.setTransform(this.art, 0, 0, this.art, 0, 0);
     g.globalAlpha = 0.88 * fade;
@@ -3546,7 +3575,7 @@ export class MatchView {
 
   private drawFloaters(): void {
     const { g, s, camera } = this;
-    // O resultado grande tem a cena só para ele: o «+2» e o «FALTA» por cima dele empilhavam-se em sete textos.
+    // O resultado grande tem a cena só para ele: o «+2» (ou o «2+1») e o «FALTA» por cima dele empilhavam-se em sete textos.
     if (this.bigScore) return;
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i]!;
