@@ -86,7 +86,7 @@ function townNote(club: ClubState, saveFailed: boolean): string {
   const cupWeek = weekCup(club.week);
   const status = cupWeek ? cupStatus(club, cupWeek.cup) : null;
   const label = !game
-    ? `${club.week <= PRESEASON_WEEKS ? 'Pré-época' : 'Semana livre'} · ${cupWeek && status ? (status.winner === PLAYER_CLUB ? `Vencedores da ${CUP_NAMES[cupWeek.cup]}` : status.entered ? `Fora da ${CUP_NAMES[cupWeek.cup]}` : `Semana da ${CUP_NAMES[cupWeek.cup]}`) : 'Sem jogo oficial'}`
+    ? `${club.week <= PRESEASON_WEEKS ? 'Pré-época' : 'Semana livre'} · ${cupWeek && status ? (status.winner === PLAYER_CLUB ? `Vencedores da ${CUP_NAMES[cupWeek.cup]}` : status.entered ? `Fora da ${CUP_NAMES[cupWeek.cup]}` : 'Sem jogo oficial') : 'Sem jogo oficial'}`
     : `${officialLabel(club)} · ${game.fixture.home === PLAYER_CLUB ? 'Em casa' : 'Fora'} · ${escapeHtml(opponentOf(club).name)}`;
   return `<div class="town-note">
     ${say('secretary', secretaryMood(club, staffNote(club)), staffNote(club), 'staffNote')}

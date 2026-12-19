@@ -220,8 +220,8 @@ export function createLayout(els: LayoutElements, hooks: LayoutHooks): Layout {
     screen.style.setProperty('--window-space', `${Math.ceil(windowSpace / topZoom)}px`);
     // A nota do escritório começa depois do voltar e debaixo do título, que crescem com o zoom do painel.
     screen.style.setProperty('--note-left', `${Math.ceil((84 * ui) / topZoom)}px`);
-    // As colunas de botões redondos do escritório, à direita: duas, ou três num ecrã baixo.
-    screen.style.setProperty('--hub-space', `${Math.ceil((((viewHeight < 380 ? 3 : 2) * 92 + 20) * ui) / topZoom)}px`);
+    // As duas colunas de botões redondos do escritório, à direita (112 px cada, ver #panel.hub .mbar no style.css).
+    screen.style.setProperty('--hub-space', `${Math.ceil(((2 * 112 + 10 + 20) * ui) / topZoom)}px`);
     screen.style.setProperty('--note-top', `${Math.ceil((66 * ui) / topZoom)}px`);
     setTopSize(Math.floor(stageWidth / topZoom), Math.floor(viewHeight / topZoom), topZoom, `${Math.ceil(backSpace / topZoom)}|${Math.ceil(windowSpace / topZoom)}`);
   }

@@ -156,6 +156,8 @@ const CEREMONY_DELAY_MS = 1500;
 const END_CLOSE_MS = 1300;
 const END_FADE_AT_MS = 3000;
 const END_FADE_MS = 700;
+// Ao intervalo não há festa a ver: escurece logo que começam a sair.
+const HALF_FADE_AT_MS = 1000;
 let resultHtml = '';
 let replay: MatchView | undefined;
 let replayUntil = 0;
@@ -1153,8 +1155,8 @@ function frame(now: number): void {
     // Ao intervalo, como no fim do jogo: começam a sair, o ecrã escurece e o intervalo abre, sem esperar pelo último.
     if (!halfShown && firstHalfOver(current.s)) {
       halfAt ||= now;
-      current.endFade = reducedMotion() ? 0 : Math.min(1, Math.max(0, (now - halfAt - END_FADE_AT_MS) / END_FADE_MS));
-      if (now - halfAt > END_FADE_AT_MS + END_FADE_MS) {
+      current.endFade = reducedMotion() ? 0 : Math.min(1, Math.max(0, (now - halfAt - HALF_FADE_AT_MS) / END_FADE_MS));
+      if (now - halfAt > HALF_FADE_AT_MS + END_FADE_MS) {
         current.endFade = 0;
         if (gameKind === 'practice') showResult();
         else showHalfTime();
@@ -1225,6 +1227,8 @@ function frame(now: number): void {
   if (current && !drop.hidden && current.momentTime >= dropUntil) drop.hidden = true;
   const start = performance.now();
   hudElement.hidden = stage !== 'match' || replay !== undefined || (titleStage !== null && !finished) || (view?.closeUp() ?? false);
+  // No placar do título e na foto de equipa, os botões do jogo também saem.
+  game.classList.toggle('title-stage', titleStage !== null && !finished);
   if (replay) {
     // Velocidade normal até perto do cesto; câmara lenta no voo da bola e no cesto. Entra e sai por um fundido de 0,3 s.
     const slow = replay.s.tick >= replayTick - REPLAY_SLOW_TICKS;
