@@ -1,6 +1,6 @@
 // Grava em vídeo os momentos do jogo que as imagens paradas não mostram (transições, câmara, animações), para comparar com
 // as sequências de referência em docs/referencias/calciobit/sequencias/. Grava em tempo real, como um jogador veria.
-//   npm run sequences [-- pasta]
+//   npm run sequences [-- pasta [percurso]]   ex.: npm run sequences -- dist-check/sequencias-toques toques
 // Deixa em dist-check/sequencias/ um vídeo por percurso (.mp4, 1280×720, com o ffmpeg do sistema) e marcas.json com o segundo de cada momento no
 // vídeo. Os frames tiram-se depois com o ffmpeg, a partir dessas marcas.
 import { spawn } from 'node:child_process';
@@ -9,6 +9,8 @@ import { chromium, type Page } from 'playwright-core';
 import { build, preview } from 'vite';
 
 const OUT = process.argv[2] ?? 'dist-check/sequencias';
+// Um só percurso (por exemplo toques); a pasta é apagada no início, por isso dá-se uma pasta própria.
+const ONLY = process.argv[3];
 mkdirSync(OUT, { recursive: true });
 for (const file of readdirSync(OUT)) rmSync(`${OUT}/${file}`, { recursive: true, force: true });
 await build({ logLevel: 'warn' });
@@ -24,6 +26,7 @@ const marks: Record<string, Record<string, number>> = {};
 
 /** Um percurso num contexto novo, com o seu vídeo; `mark` guarda o segundo do vídeo em que um momento começa. */
 async function route(name: string, run: (p: Page, mark: (label: string) => void) => Promise<void>): Promise<void> {
+  if (ONLY && ONLY !== name) return;
   const context = await browser.newContext({ viewport: size });
   const page = await context.newPage();
   // O browser manda uma imagem a cada mudança no ecrã; o ffmpeg do sistema junta-as pela hora de chegada.
@@ -151,41 +154,70 @@ try {
     await p.waitForTimeout(2500);
   });
 
-  // Toques como os de um dedo (80 ms em baixo) e o cartão do próximo jogo ao voltar à cidade, para as lacunas 4 e 19 a 30 fps.
-  // Mede também: a marca do toque tem de ficar à vista no fim do toque e sair depois de TAP_MS; o ressalto só numa semana nova.
+  // Toques de rato curtos (40 ms em baixo) e o cartão do próximo jogo na cidade, para as lacunas 4 e 19 a 30 fps.
+  // Mede no browser: a marca `tap` ~20 ms depois de largar (tem de estar) e ~200 ms depois (tem de ter saído, TAP_MS = 120),
+  // e cada animationstart/animationend do cartão. Entra por ?semente=, não pelo fluxo título → criar clube.
   await route('toques', async (p, mark) => {
+    await p.addInitScript(() => {
+      const w = window as unknown as { __taps: string[]; __bounces: string[] };
+      w.__taps = [];
+      w.__bounces = [];
+      document.addEventListener('pointerup', event => {
+        const button = (event.target as HTMLElement).closest('button, [role="tab"]');
+        if (!button) return;
+        const at = (ms: number): void => void setTimeout(() => w.__taps.push(`${ms} ms: ${button.classList.contains('tap')}`), ms);
+        at(20);
+        at(200);
+      }, true);
+      for (const type of ['animationstart', 'animationend'] as const) {
+        document.addEventListener(type, event => {
+          if ((event.target as HTMLElement).classList.contains('town-match')) w.__bounces.push(`${type} ${Math.round(performance.now())}`);
+        }, true);
+      }
+    });
     await p.goto(`${url}?semente=10&divisao=2`);
     await ready(p);
     await p.waitForSelector('#arenaChip');
+    const taps = () => p.evaluate(() => (window as unknown as { __taps: string[] }).__taps.splice(0));
+    const bounces = () => p.evaluate(() => (window as unknown as { __bounces: string[] }).__bounces.splice(0).join(', ') || 'nenhuma');
     const tap = async (selector: string, label: string): Promise<void> => {
-      const box = (await p.locator(selector).first().boundingBox())!;
+      const target = p.locator(selector).first();
+      await target.waitFor({ state: 'visible', timeout: 5000 });
+      const box = await target.boundingBox();
+      if (!box) throw new Error(`sem ${selector}`);
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      const hit = await p.evaluate(([px, py]) => {
+        const el = document.elementFromPoint(px!, py!);
+        const button = el?.closest('button, [role="tab"]') as HTMLButtonElement | null;
+        return `alvo ${el?.tagName.toLowerCase()}#${el?.id || '-'}.${el?.className || '-'}, botão «${button?.textContent?.trim().slice(0, 30) ?? '-'}», disabled = ${button?.disabled ?? '-'}`;
+      }, [x, y]);
       mark(label);
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await p.mouse.move(x, y);
       await p.mouse.down();
-      await p.waitForTimeout(80);
-      const held = await p.evaluate(s => document.querySelector(s)?.classList.contains('tap') ?? 'saiu', selector);
+      await p.waitForTimeout(40);
       await p.mouse.up();
-      console.log(`toques  ${label}: marcado no toque = ${held}`);
-      await p.waitForTimeout(1500);
+      await p.waitForTimeout(400);
+      console.log(`toques  ${label}: ${hit}; marca ${(await taps()).join(', ')} (esperado: 20 ms true, 200 ms false)`);
+      await p.waitForTimeout(1100);
     };
-    const bounce = () => p.evaluate(() => document.querySelector('.town-match')?.classList.contains('bounce') ?? 'sem cartão');
-    console.log(`toques  ressalto ao abrir a cidade = ${await bounce()}`);
     await p.waitForTimeout(1500);
+    console.log(`toques  cartão ao abrir a cidade: ${await bounces()}`);
     await tap('#officeBtn', 'toque-escritorio');
     await tap('[data-go="market"]', 'toque-mercado');
-    await tap('[data-market="0"]', 'toque-ficha');
+    // A linha 0 já vem escolhida: a 1 mostra a troca de ficha.
+    await tap('[data-market="1"]', 'toque-ficha');
     await tap('[data-act="offer"]', 'toque-contratar');
     await toTown(p);
-    console.log(`toques  ressalto ao voltar na mesma semana = ${await bounce()} (devia ser o da primeira vez, sem repetir)`);
     await p.waitForTimeout(1000);
+    console.log(`toques  cartão ao voltar na mesma semana: ${await bounces()} (esperado: nenhuma)`);
     await tap('#trainBtn', 'toque-treino');
     await toTown(p);
     await p.waitForTimeout(1000);
+    await bounces();
     await p.evaluate(n => window.__pocket.fastForward(n), 1);
     mark('semana-nova-cartao');
-    await p.waitForTimeout(100);
-    console.log(`toques  ressalto numa semana nova = ${await bounce()}`);
     await p.waitForTimeout(2000);
+    console.log(`toques  cartão numa semana nova: ${await bounces()}`);
     await tap('#arenaChip', 'toque-pavilhao');
     await p.waitForTimeout(1500);
   });
@@ -258,8 +290,8 @@ try {
       mark('repeticao');
       await p.click('#replayBtn');
       await p.waitForTimeout(6000);
-      // A repetição curta já pode ter acabado sozinha: sem o botão, não se esperam os 30 s do Playwright.
-      await p.click('#replayBack', { timeout: 1000 }).catch(() => {});
+      // A repetição curta já pode ter acabado sozinha e voltado ao resultado, sem o botão.
+      if (await p.locator('#replayBack').isVisible()) await p.click('#replayBack');
       await p.waitForTimeout(1500);
     }
     mark('relatorio-para-cidade');

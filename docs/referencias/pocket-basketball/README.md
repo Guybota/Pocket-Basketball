@@ -5,6 +5,7 @@ O mesmo levantamento que se fez ao Calciobit A em [../calciobit/sequencias/](../
 ## Como foi feito
 
 - **Gravação:** `npm run sequences` (`src/tools/sequences.ts`) abre o jogo no Edge, em 1280×720, e percorre-o como um jogador: menus, um jogo inteiro, as paragens, o fim do jogo e uma final que dá o título. Grava tudo em tempo real e guarda o segundo de cada momento em `dist-check/sequencias/marcas.json`. A gravação foi feita no commit 2de1e62.
+- **Toques (25 nov):** o percurso `toques` grava toques de rato curtos e o cartão do próximo jogo na cidade. Mede no browser a marca do toque e o ressalto do cartão (`animationstart`/`animationend`). Corre-se sozinho com `npm run sequences -- dist-check/sequencias-toques toques`, numa pasta própria, porque a pasta de saída é apagada no início. Ainda não tem sequências cortadas; as medidas estão na [comparação](comparacao-calciobit.md).
 - **Momentos:** dentro do jogo, o script salta de momento em momento com a API de depuração (`pauseAt`). Os cortes entre momentos são do script, não do jogo, e os README dizem quando isso acontece.
 - **Extração:** as sequências foram tiradas dos vídeos com o mesmo extrator do Calciobit, em frames de 640×360. Cada pasta tem os frames, uma `_folha.jpg` numerada e um `README.md` frame a frame, com a ligação à sequência do Calciobit que lhe corresponde.
 - **fps:** 10 para câmara e transições, 30 para animações curtas, como no Calciobit. Quatro sequências compridas e quase paradas estão a 5 fps para caber na quota; o README de cada uma diz porquê.
