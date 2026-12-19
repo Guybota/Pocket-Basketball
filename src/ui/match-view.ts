@@ -131,6 +131,16 @@ function dim(hex: string, amount: number): string {
   const channel = (color: string, i: number): number => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16);
   return `rgb(${[0, 1, 2].map(i => Math.round(channel(BOARD_BOX, i) + (channel(hex, i) - channel(BOARD_BOX, i)) * amount)).join()})`;
 }
+/** O cesto de um cesto com falta: a falta em `foulAt` e, no mesmo passo, o cesto da outra equipa (num afundanço pode vir
+ * pelo meio o defensor a cair). */
+export function andOneOf(events: readonly MatchEvent[], foulAt: number): MatchEvent | undefined {
+  const foul = events[foulAt]!;
+  let i = foulAt + 1;
+  while (events[i]?.type === 'knockdown') i++;
+  const next = events[i];
+  return next?.type === 'made' && next.tick === foul.tick && next.team !== foul.team ? next : undefined;
+}
+
 const artScaleOf = (canvas: HTMLCanvasElement): number => Math.max(1, Math.round(Number(canvas.dataset.artScale ?? 1)));
 
 const HOOP_LEFT = 1.575;
@@ -534,6 +544,7 @@ export class MatchView {
   private freeThrowsSeen = 0;
   /** O cesto que a última falta tornou num «2+1», para o «+2» do aro sair como «2+1». */
   private andOneMade: MatchEvent | null = null;
+  private foulStripPlace: { size: string; corner: readonly [number, number] } | null = null;
   private run = { team: 0 as 0 | 1, points: 0 };
   private nextDribbleTick = 0;
   private lastHornTick = -1;
@@ -944,7 +955,7 @@ export class MatchView {
         case 'foul': {
           callbacks.sound('whistle');
           // Cesto com falta: o «2+1» junto ao aro diz as duas coisas, por isso o árbitro não leva o «FALTA» por cima.
-          const andOne = this.andOne(this.seenEvents);
+          const andOne = andOneOf(s.events, this.seenEvents);
           this.andOneMade = andOne ?? null;
           this.refereeSignal(andOne ? null : 'FALTA');
           // Quem fez a falta protesta, e o treinador dele também.
@@ -952,7 +963,7 @@ export class MatchView {
             this.view(body).override = { pose: 'handsHead', until: s.tick + 8 };
             const name = body.player.name.toUpperCase();
             const fouls = body.line.fouls;
-            const label = fouls >= B.foulOutAt ? `${name} SAI: ${fouls} FALTAS` : andOne ? `FALTA DE ${name}` : `FALTA DE ${name} - ${fouls} ${fouls === 1 ? 'FALTA' : 'FALTAS'}`;
+            const label = fouls >= B.foulOutAt ? `${name} SAI: ${fouls} FALTAS` : andOne ? `FALTA DE ${name} · ${fouls} ${fouls === 1 ? 'FALTA' : 'FALTAS'}` : `FALTA DE ${name} - ${fouls} ${fouls === 1 ? 'FALTA' : 'FALTAS'}`;
             this.foulMoment = { body, start: this.momentTime, label: andOne ? `${label} · ${andOne.points}+1` : label };
           }
           this.coachUpsetUntil[e.team] = s.tick + 12;
@@ -1039,16 +1050,6 @@ export class MatchView {
   private seatOf(b: Body): Point {
     const benchers = this.s.bodies.filter(x => x.team === b.team && x.slot === -1);
     return { x: BENCH_START_X[b.team] + Math.max(0, benchers.indexOf(b)) * BENCH_SPACING, y: BENCH_Y };
-  }
-
-  /** O cesto de um cesto com falta: a falta em `foulAt` e, no mesmo passo, o cesto da outra equipa (num afundanço pode
-   * vir pelo meio o defensor a cair). */
-  private andOne(foulAt: number): MatchEvent | undefined {
-    const foul = this.s.events[foulAt]!;
-    let i = foulAt + 1;
-    while (this.s.events[i]?.type === 'knockdown') i++;
-    const next = this.s.events[i];
-    return next?.type === 'made' && next.tick === foul.tick && next.team !== foul.team ? next : undefined;
   }
 
   /** O árbitro para e levanta os braços, com o que marcou escrito por cima. */
@@ -1216,6 +1217,7 @@ export class MatchView {
     const { s, callbacks } = this;
     const hoopX = this.attackedHoop(e.team);
     const andOne = this.andOneMade === e;
+    this.andOneMade = null;
     this.floaters.push({ label: andOne ? `${e.points}+1` : `+${e.points}`, x: hoopX, y: 0, z: 3.05, born: s.tick });
     this.swishUntil = s.tick + SWISH_TICKS;
     this.swishHoop = hoopX;
@@ -2969,9 +2971,9 @@ export class MatchView {
     const { g } = this;
     const fade = this.reducedMotion ? 1 : Math.min(1, t / 0.3, (FOUL_STRIP_SECONDS - t) / 0.3);
     const w = textWidth(f.label) + 24;
-    // Encostada ao canto de baixo à esquerda: a meio, em baixo, tapava a jogada; em cima tapava o aro e o «2+1».
-    const x = 0;
-    const y = this.camera.height - 30;
+    // No canto de baixo à esquerda: a meio, em baixo, tapava a jogada; em cima tapava o aro e o «2+1».
+    const [x, bottom] = this.foulStripCorner();
+    const y = this.camera.height - bottom - 24;
     g.save();
     g.setTransform(this.art, 0, 0, this.art, 0, 0);
     g.globalAlpha = 0.88 * fade;
@@ -2982,6 +2984,29 @@ export class MatchView {
     g.fillRect(x, y, 3, 24);
     text(g, f.label, x + 14, y + 9, '#f8f0d8');
     g.restore();
+  }
+
+  /** Onde a faixa da falta encosta, em píxeis de arte: [margem à esquerda, margem em baixo]. Fica por cima do nome de quem
+   * tem a bola (o HUD, em DOM: 6 px do fundo e 28 de altura, ampliados por --hud-zoom) e fora da zona segura do ecrã
+   * (o entalhe de um iPhone deitado). Medido de novo só quando a tela muda de tamanho no ecrã. */
+  private foulStripCorner(): readonly [number, number] {
+    const canvas = this.g.canvas;
+    const size = `${canvas.clientWidth}x${canvas.clientHeight}`;
+    if (this.foulStripPlace?.size !== size) {
+      const cssPerArt = canvas.clientHeight / this.camera.height;
+      let corner: [number, number] = [0, 6];
+      // Fora do documento (gravações, anim-check) não há HUD nem zona segura.
+      if (cssPerArt > 0) {
+        const ui = Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--hud-zoom')) || 1;
+        const probe = document.body.appendChild(document.createElement('div'));
+        probe.style.paddingLeft = 'env(safe-area-inset-left, 0px)';
+        const safeLeft = Number.parseFloat(getComputedStyle(probe).paddingLeft) || 0;
+        probe.remove();
+        corner = [Math.ceil(safeLeft / cssPerArt), Math.ceil(((6 + 28 + 4) * ui) / cssPerArt)];
+      }
+      this.foulStripPlace = { size, corner };
+    }
+    return this.foulStripPlace.corner;
   }
 
   /** O centro do grande plano da bola ao alto: o meio campo, um pouco acima, para a bola caber quando sobe. */
