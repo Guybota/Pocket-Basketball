@@ -707,7 +707,7 @@ html.reduce-motion .town-match.bounce { animation: none; }
 /* Ao alto, a nota estica com a cidade, de margem a margem; deitado, fica no canto. */
 #game:not(.landscape) .town-note { right: 8px; max-width: none; }
 /* Num ecrã baixo (640×360), a secretária fica estreita e só com a dica, para não tapar a Torre e o Aeroporto. */
-@media (max-height: 460px) { .town-note { max-width: 205px; } .town-note .citydetail { display: none; } }
+@container (max-height: 460px) { .town-note { max-width: 205px; } .town-note .citydetail { display: none; } }
 .town-note .say { grid-template-columns: 32px 1fr; padding: 0; background: none; border: 0; }
 
 .town-note .say img { width: 32px; height: 32px; }
@@ -964,7 +964,6 @@ details.legend > summary:not(.thead) { padding: 2px 6px; font: 400 15px/1.1 var(
 .pstat .name { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .pstat.head { margin-top: 4px; background: var(--paper-3); }
-.banner { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px 10px; white-space: nowrap; background: var(--ink); border: 2px solid var(--gold); color: var(--gold); font: 400 24px/1 var(--display); }
 
 /* Táticas e equipamento */
 .tacrow { padding: 4px 6px; background: var(--paper-2); border: 2px solid var(--ink); display: grid; gap: 3px; font: 400 15px/1 var(--small); }
@@ -1440,7 +1439,7 @@ html.reduce-motion #timeoutBtn[data-armed]::after { animation: none; }
 .chalk .empty-state .say { color: var(--chalk); }
 .chalk .empty-state .say b { color: var(--gold); }
 
-/* As divisões, por baixo dos separadores da tabela da federação: o emblema da liga, o nome curto e um ponto na nossa. */
+/* As divisões, por baixo dos separadores da tabela da federação: o emblema da liga, o nome curto e o emblema do clube na nossa. */
 .divtabs button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
 .divtabs img { image-rendering: pixelated; }
 .divtabs .here { width: 16px; height: 16px; margin-left: 4px; }

@@ -232,6 +232,11 @@ function fit(): void {
 }
 
 /** Muda de modo e volta a medir: a cidade, os menus e o campo usam tamanhos diferentes. */
+// A cortina sai no fim: senão fica no #game e atrasa o ressalto do cartão quando a cidade se redesenha sem cortina.
+game.addEventListener('animationend', event => {
+  if (event.target === game) game.classList.remove('stage-in', 'stage-in-slow');
+});
+
 function setStage(next: Stage): void {
   // Ao voltar à cidade, o foco regressa ao botão que a deixou (o leitor de ecrã não fica perdido no início da página).
   if (stage === 'town' && next !== 'town') townFocus = document.activeElement?.id ?? '';
